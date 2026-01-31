@@ -1,0 +1,229 @@
+version: "3.9"
+
+services:
+  # ============================
+  # GATEWAY
+  # ============================
+  gateway:
+    build: ./gateway
+    container_name: gateway
+    restart: always
+    expose:
+      - "5000"
+    env_file:
+      - ./gateway/.env
+    depends_on:
+      - auth-service
+      - user-service
+      - post-service
+      - log-service
+    networks:
+      - micro-net
+
+
+  # ============================
+  # AUTH SERVICE + AUTH DB
+  # ============================
+  auth-service:
+    build: ./services/auth-service
+    container_name: auth-service
+    restart: always
+    ports:
+      - "4001:4001"
+    env_file:
+      - ./services/auth-service/.env
+    depends_on:
+      auth-mongo:
+        condition: service_healthy
+    networks:
+      - micro-net
+
+  auth-mongo:
+    image: mongo:7
+    container_name: auth-mongo
+    volumes:
+      - auth_mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - micro-net
+
+  auth-mongo-express:
+    image: mongo-express:1.0.2
+    profiles: ["dev"]
+    container_name: auth-mongo-express
+    restart: always
+    ports:
+      - "8081:8081"
+    environment:
+      - ME_CONFIG_MONGODB_SERVER=auth-mongo
+      - ME_CONFIG_BASICAUTH=false
+    depends_on:
+      - auth-mongo
+    networks:
+      - micro-net
+
+  # ============================
+  # USER SERVICE + USER DB
+  # ============================
+  user-service:
+    build: ./services/user-service
+    container_name: user-service
+    restart: always
+    ports:
+      - "4002:4002"
+    env_file:
+      - ./services/user-service/.env
+    depends_on:
+      user-mongo:
+        condition: service_healthy
+    networks:
+      - micro-net
+
+  user-mongo:
+    image: mongo:7
+    container_name: user-mongo
+    volumes:
+      - user_mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - micro-net
+
+  user-mongo-express:
+    image: mongo-express:1.0.2
+    profiles: ["dev"]
+    container_name: user-mongo-express
+    restart: always
+    ports:
+      - "8082:8081"
+    environment:
+      - ME_CONFIG_MONGODB_SERVER=user-mongo
+      - ME_CONFIG_BASICAUTH=false
+    depends_on:
+      - user-mongo
+    networks:
+      - micro-net
+
+  # ============================
+  # POST SERVICE + POST DB
+  # ============================
+  post-service:
+    build: ./services/post-service
+    container_name: post-service
+    restart: always
+    ports:
+      - "4003:4003"
+    env_file:
+      - ./services/post-service/.env
+    depends_on:
+      post-mongo:
+        condition: service_healthy
+    networks:
+      - micro-net
+
+  post-mongo:
+    image: mongo:7
+    container_name: post-mongo
+    volumes:
+      - post_mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - micro-net
+
+  post-mongo-express:
+    image: mongo-express:1.0.2
+    profiles: ["dev"]
+    container_name: post-mongo-express
+    restart: always
+    ports:
+      - "8083:8081"
+    environment:
+      - ME_CONFIG_MONGODB_SERVER=post-mongo
+      - ME_CONFIG_BASICAUTH=false
+    depends_on:
+      - post-mongo
+    networks:
+      - micro-net
+
+  # ============================
+  # LOG SERVICE + LOG DB
+  # ============================
+  log-service:
+    build: ./services/log-service
+    container_name: log-service
+    restart: always
+    ports:
+      - "4004:4004"
+    env_file:
+      - ./services/log-service/.env
+    depends_on:
+      log-mongo:
+        condition: service_healthy
+    networks:
+      - micro-net
+
+  log-mongo:
+    image: mongo:7
+    container_name: log-mongo
+    volumes:
+      - log_mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - micro-net
+
+  log-mongo-express:
+    image: mongo-express:1.0.2
+    profiles: ["dev"]
+    container_name: log-mongo-express
+    restart: always
+    ports:
+      - "8084:8081"
+    environment:
+      - ME_CONFIG_MONGODB_SERVER=log-mongo
+      - ME_CONFIG_BASICAUTH=false
+    depends_on:
+      - log-mongo
+    networks:
+      - micro-net
+
+  nginx:
+    image: nginx:alpine
+    container_name: nginx
+    restart: always
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - gateway
+    networks:
+      - micro-net
+
+networks:
+  micro-net:
+
+
+volumes:
+  auth_mongo_data:
+  user_mongo_data:
+  post_mongo_data:
+  log_mongo_data:
